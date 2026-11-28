@@ -67,8 +67,10 @@ struct RcModule : sc_core::sc_module {
     uint32_t host_rd_data = 0xCAFEBABEu;
     std::map<uint64_t, uint32_t> host_mem;         // per-dword defaults
     // Host memory backing store: posted MemWr payload bytes are kept here and
-    // read back by upstream MemRd.  Window [host_lo, host_hi) gates the
-    // response: outside it the RC returns UR (host_hi <= host_lo => all backed).
+    // read back by upstream MemRd.  Window [host_lo, host_hi) gates both
+    // faces: a read outside returns UR, a posted write outside is dropped and
+    // counted (`up_memwr_oob`) -- never silently stored.  host_hi <= host_lo
+    // (and host_hi2 <= host_lo2) => the whole address space is backed.
     std::map<uint64_t, uint8_t> host_bytes;
     uint64_t host_lo = 0, host_hi = 0;
     // Optional second backed window (e.g. a host range above 4 GB while the
@@ -77,6 +79,10 @@ struct RcModule : sc_core::sc_module {
     // **both** are inactive is the whole address space backed (legacy).
     uint64_t host_lo2 = 0, host_hi2 = 0;
     uint64_t up_memwr_stored = 0;                  // posted writes stored to host memory
+    // Posted writes outside the backed window(s) are **dropped + counted**
+    // (never silent) -- same window rule as reads, which return UR outside.
+    uint64_t up_memwr_oob = 0;
+    uint64_t up_memwr_oob_addr_last = 0;
     uint64_t host_wr_sig = 1469598103934665603ULL; // byte/addr signatures for tests
     uint64_t host_rd_sig = 1469598103934665603ULL;
     bool host_in_window(uint64_t a) const {

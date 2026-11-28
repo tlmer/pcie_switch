@@ -59,7 +59,8 @@ quit
   writes are stored (byte-addressed, private-port per-dword byte order,
   single- and multi-DW; write->read roundtrips are exact),
   reads return CplDs from that store (or a default dword), reads outside the
-  backed window return UR, and MSI writes are matched against the IRQ table
+  backed window return UR, posted writes outside it are dropped and counted
+  (`up_memwr_oob`), and MSI writes are matched against the IRQ table
   (the enumerator owns the IRQ window; test vectors must be registered after
   enumeration).  On real-DWC ports (`DspPortModule::radm_addr_reserved_low`)
   incoming memory addresses are normalized to the PCIe `[63:2]` form — the
