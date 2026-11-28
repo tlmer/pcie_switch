@@ -71,11 +71,24 @@ struct RcModule : sc_core::sc_module {
     // response: outside it the RC returns UR (host_hi <= host_lo => all backed).
     std::map<uint64_t, uint8_t> host_bytes;
     uint64_t host_lo = 0, host_hi = 0;
+    // Optional second backed window (e.g. a host range above 4 GB while the
+    // primary window stays where the earlier tests expect it).  Windows are
+    // both active when set; a window with hi <= lo is inactive.  Only when
+    // **both** are inactive is the whole address space backed (legacy).
+    uint64_t host_lo2 = 0, host_hi2 = 0;
     uint64_t up_memwr_stored = 0;                  // posted writes stored to host memory
     uint64_t host_wr_sig = 1469598103934665603ULL; // byte/addr signatures for tests
     uint64_t host_rd_sig = 1469598103934665603ULL;
     bool host_in_window(uint64_t a) const {
-        return (host_hi <= host_lo) || (a >= host_lo && a < host_hi);
+        if (host_hi <= host_lo && host_hi2 <= host_lo2) return true;
+        if (host_hi > host_lo && a >= host_lo && a < host_hi) return true;
+        return host_hi2 > host_lo2 && a >= host_lo2 && a < host_hi2;
+    }
+    // Byte-range form (a hit must lie entirely inside one backed window).
+    bool host_range_ok(uint64_t a, size_t n) const {
+        if (host_hi <= host_lo && host_hi2 <= host_lo2) return true;
+        if (host_hi > host_lo && a >= host_lo && a + n <= host_hi) return true;
+        return host_hi2 > host_lo2 && a >= host_lo2 && a + n <= host_hi2;
     }
     uint32_t host_read(uint64_t a) const;
     uint8_t  host_byte(uint64_t a) const;

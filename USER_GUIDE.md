@@ -169,12 +169,20 @@ host store:
 * `host_rd_data` -- default dword returned for addresses without stored bytes
   (default `0xCAFEBABE`).
 * `host_mem` -- per-dword read-only defaults (`std::map<uint64_t,uint32_t>`).
-* `host_bytes` -- byte store filled by endpoint **posted MemWr** payloads
-  (wire byte order, i.e. the first payload byte at the lowest address).
+* `host_bytes` -- byte store filled by endpoint **posted MemWr** payloads in
+  the private-port byte order.  The real DWC `radm_trgt1_data` presents each
+  payload dword **MSB-first**, so a logical dword `0xDEADBEEF` lands as bytes
+  `DE AD BE EF` at the lowest addresses; a write->read roundtrip through the
+  model is exact, and tests that compare stored bytes must use this order.
+  (The AXI4/DDR host of the separate VIP co-simulation applies its own byte
+  reversal before writing real memory.)
 * `host_lo` / `host_hi` -- backed window.  Reads inside return a CplD built
   from `host_bytes`/`host_mem`/`host_rd_data`; reads outside return a **UR**
-  completion (status 1, no data).  `host_hi <= host_lo` disables the window
-  check (every address backed).
+  completion (status 1, no data).  `host_hi <= host_lo` disables that window.
+  An optional second window `host_lo2` / `host_hi2` (e.g. a range above 4 GB)
+  can be enabled at the same time; a request must lie **entirely inside one**
+  window (`host_range_ok`).  Only when both windows are inactive is every
+  address backed.
 * Counters: `up_memwr_rx` / `up_memwr_stored` (posted writes seen/stored),
   `up_memrd_rx` / `up_memrd_cpl_tx` / `up_memrd_ur_tx` (reads, CplDs, URs),
   plus `host_wr_sig` / `host_rd_sig` (byte/address signatures for tests that
@@ -199,17 +207,21 @@ tree walk and must fall inside the enumerator's window.
 
 Endpoint-originated **AtomicOp** requests are executed by the root complex on
 the same host store: FetchAdd/Swap (Length 1|2 DW => 4/8-byte value; FetchAdd
-is little-endian integer addition **with carry**), CAS (Length 2|4 DW, payload
-= compare|swap, written only on a match).  The completion carries the
-**original** value (operand-size data, status SC); addresses outside the
-backed window (or short payloads) return **UR**.  Counters: `up_atom_rx`,
-`up_atom_fadd/swap/cas/cas_hit`, `up_atom_ur`, `up_atom_cpl_tx`; the last
-operation is recorded in `up_atom_old_last`/`up_atom_new_last`.  Illegal
-operand sizes/alignment are rejected by `mlf_check`
-(`MLF_ATOM_OPR`/`MLF_ATOM_ALIGN`).  Note: the shipped DWC configuration
-(`CX_ATOMIC_ENABLE`/`CX_ATOMIC_ROUTING_EN` = 0) does not route AtomicOp, so
-this is exercised by the model gates (TB-ATOM-RC) until a customer build
-enables atomic routing.
+is little-endian integer addition **with carry**), CAS (Length 2|4|8 DW =>
+value 4/8/**16** bytes, i.e. CAS-128; payload = compare|swap, written only on
+a match).  The completion carries the **original** value (operand-size data,
+status SC); addresses outside the backed window, short payloads or a
+**poisoned** request return **UR** (the latter also increments
+`up_atom_poison`).  Counters: `up_atom_rx`, `up_atom_fadd/swap/cas/cas_hit`,
+`up_atom_ur`, `up_atom_poison`, `up_atom_cpl_tx`; the last operation is
+recorded in `up_atom_old_last`/`up_atom_new_last`.  Illegal operand
+sizes/alignment are rejected by `mlf_check` (`MLF_ATOM_OPR`/
+`MLF_ATOM_ALIGN`; alignment is by value size, 4/8/16 B).  Posted writes to the
+host store honour **FBE/LBE on a per-byte basis** (disabled lanes keep their
+previous value; the payload still carries 4 bytes per DW).  Note: the shipped
+DWC configuration (`CX_ATOMIC_ENABLE`/`CX_ATOMIC_ROUTING_EN` = 0) does not
+route AtomicOp, so this is exercised by the model gates (TB-ATOM-RC) until a
+customer build enables atomic routing.
 
 ## 8. Private-port adapter
 
