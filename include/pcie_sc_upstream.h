@@ -83,6 +83,11 @@ struct RcModule : sc_core::sc_module {
     // (never silent) -- same window rule as reads, which return UR outside.
     uint64_t up_memwr_oob = 0;
     uint64_t up_memwr_oob_addr_last = 0;
+    // Poisoned posted writes (TLP EP=1): the data must not be used.  The write
+    // is dropped (not stored) and counted here; `poisoned_rx` counts every
+    // poisoned request that reached the RC.  Not silent: the address is kept.
+    uint64_t up_memwr_poison = 0;
+    uint64_t up_memwr_poison_addr_last = 0;
     uint64_t host_wr_sig = 1469598103934665603ULL; // byte/addr signatures for tests
     uint64_t host_rd_sig = 1469598103934665603ULL;
     bool host_in_window(uint64_t a) const {

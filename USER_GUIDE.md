@@ -181,13 +181,18 @@ host store:
   completion (status 1, no data).  A posted write outside the window is
   **dropped and counted** (`up_memwr_oob`, `up_memwr_oob_addr_last`) -- the
   same window rule as reads; it is never silently stored.
+  A **poisoned** posted write (TLP `EP=1`) is also dropped (its data must not
+  be used) and counted in `up_memwr_poison` / `up_memwr_poison_addr_last`;
+  `poisoned_rx` counts every poisoned request that reaches the RC.  Poisoned
+  AtomicOps return UR (`up_atom_poison`).
   `host_hi <= host_lo` disables that window.
   An optional second window `host_lo2` / `host_hi2` (e.g. a range above 4 GB)
   can be enabled at the same time; a request must lie **entirely inside one**
   window (`host_range_ok`).  Only when both windows are inactive is every
   address backed.
-* Counters: `up_memwr_rx` / `up_memwr_stored` / `up_memwr_oob` (posted
-  writes seen/stored/dropped-out-of-window), `up_memrd_rx` /
+* Counters: `up_memwr_rx` / `up_memwr_stored` / `up_memwr_oob` /
+  `up_memwr_poison` (posted writes seen/stored/dropped-out-of-window/dropped-
+  poisoned), `up_memrd_rx` /
   `up_memrd_cpl_tx` / `up_memrd_ur_tx` (reads, CplDs, URs), plus
   `host_wr_sig` / `host_rd_sig` (byte/address signatures for tests that write
   and read the same range).
