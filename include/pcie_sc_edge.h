@@ -36,6 +36,11 @@ struct DspPortModule : sc_core::sc_module {
     PciePacker  pk;                             // Packer (cfg driven)
     PrivWire*   wire = nullptr;
     RtlStubModule* rtl = nullptr;   // Core-side truth source (sideband takes core output: bus face; null => use app_bus_num preset)
+    // Route B (real DWC, no RtlStub): the core's `cfg_bridge_crs_en` output pin
+    // (Type1 DevCtl[15], "Bridge Configuration Retry Enable").  When present it
+    // is the truth source for the bridge CRS gate (the same bit the RTL stub
+    // exposes via `port_cfg.bridge_crs_en()`).  nullptr => gate closed.
+    const sc_core::sc_in<bool>* core_bridge_crs_en = nullptr;
     int     port_idx = 0;
     uint8_t app_bus_num = 1;    // Sideband cfg_pbus_num preset (source-port bus; RTL evidence UP=8'h1)
     uint8_t secondbus_num = 0;  // Sideband cfg_2ndbus_num (DN side = p2p context)
