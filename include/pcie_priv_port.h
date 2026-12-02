@@ -76,6 +76,12 @@ struct HdrFields {
     uint64_t addr = 0;                                     // [FLT_Q_ADDR_WIDTH]
     uint64_t tag = 0;                                      // [CX_TAG_SIZE]
     uint64_t func_num = 0;                                 // [CX_NFUNC_WD]
+    // ★ 2026-12-02 (P174): raw header bytes 8..15 as exported by the real
+    // DWC (`radm_trgt1_hdr_uppr_bytes`, MSB first: byte8 in [7:0]).  For a
+    // Message request byte8 = DW2[7:0] = the 8-bit Message Code -- the only
+    // code source on the 109-pin contract (the DWC's dedicated
+    // `radm_trgt1_msgcode` is not a top-level output).
+    uint64_t hdr_uppr_bytes = 0;
 };
 
 // -- XALI single expansion slot (client0_* / client1_*; APP->core) --
