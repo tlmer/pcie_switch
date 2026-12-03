@@ -202,6 +202,13 @@ struct RcModule : sc_core::sc_module {
     uint32_t rc_mps_bytes = 4096;                  // Root-port MPS (RC has NO DevCtl => nominal value)
     // Statistics (testbench checks)
     uint64_t sent = 0, rcvd = 0, cpl_ok = 0, cpl_bad = 0, cfg_ur_syn = 0;
+    // Route B downstream tests: a completion whose TLP EP bit is set (the VIP
+    // target app sets `transaction.ep=1` in `pre_tx_tlp_put`) must not hand its
+    // data to the requester; `mem_read` returns UR and the event is counted.
+    uint64_t cpl_poison = 0;
+    // Data-plane transactions that timed out (no completion), separate from
+    // the config UR ledger so both can be checked independently.
+    uint64_t io_ur_syn = 0;
     uint8_t  next_tag = 0;
     // -- * M6b (2026-10-18): configurable transaction timeout (real DUT link round-trip >> 200ns) --------------
     //   Default = 200ns => existing testbenches (TB-12/TB-15/TB-16/TB-17 etc.) **zero regression**;
